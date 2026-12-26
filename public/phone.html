@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Racket</title>
+<style>body{margin:0;padding:20px;background:#07140f;color:#fff;font:18px Arial;text-align:center}button,input{font-size:20px;width:100%;box-sizing:border-box;padding:16px;margin:6px 0}button{background:#b6ff3b;color:#07140f;border:0;font-weight:bold}h2{border-bottom:4px solid #b6ff3b}meter{width:100%;height:30px}</style>
+<h2 id="st">Connecting…</h2><input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit code">
+<p>Hold the phone firmly, upright, screen facing you. Clear the space around you.</p>
+<button id="go">Enable motion and connect</button><meter id="m" max="1"></meter><p id="info"></p>
+<button id="cal">Calibrate</button><label>Sensitivity<input id="sens" type="range" min="0.6" max="1.6" step="0.1" value="1"></label>
+<button id="ready">Ready</button><button id="bye">Disconnect</button>
+<script src="/socket.io/socket.io.js"></script><script>
+var $=function(i){return document.getElementById(i)},s=io(),h=location.hash.slice(1).split('.'),saved={};
+try{saved=JSON.parse(sessionStorage.ms||'{}')}catch(e){}
+if(h[0]&&saved.code!==h[0])saved={};
+var code=h[0]||saved.code||'',paired=false,want=!!saved.key,base={b:90,g:0},ori={b:90,g:0},peak=null,cool=0,lastT=0,got=false;
+$('code').value=code;
+var ios=/iP(hone|ad|od)/.test(navigator.userAgent);
+function join(){code=$('code').value;s.emit('join',{code:code,token:code===h[0]?h[1]:undefined,key:saved.key},function(r){
+ if(r.error){$('st').textContent=r.error;return}paired=true;saved={code:code,key:r.key};try{sessionStorage.ms=JSON.stringify(saved)}catch(e){}$('st').textContent='Controller connected';});}
+s.on('connect',function(){$('st').textContent='Ready to pair';if(want)join()});
+s.on('disconnect',function(){paired=false;$('st').textContent='Reconnecting…'});
+s.on('fail',function(t){paired=want=false;$('st').textContent=t});
+function motion(e){
+ var a=e.acceleration,g=e.accelerationIncludingGravity,w=e.rotationRate;if(!a||a.x===null||!g||!w)return;got=true;
+ var k=ios?-1:1,ux=(g.x-a.x)*k,uy=(g.y-a.y)*k,uz=(g.z-a.z)*k,u=Math.hypot(ux,uy,uz)||1;
+ var mag=Math.hypot(a.x,a.y,a.z),rot=Math.hypot(w.alpha,w.beta,w.gamma),sn=+$('sens').value,t=Date.now();
+ $('m').value=mag/30;
+ if(t<cool)return;
+ if(mag>11/sn&&rot>180/sn){
+  if(!peak){peak={at:t,mag:0};}
+  if(mag>peak.mag){peak.mag=mag;peak.vert=k*(a.x*ux+a.y*uy+a.z*uz)/u/mag;peak.side=k*a.x/mag;}
+ }
+ if(peak&&t-peak.at>70){var p=Math.max(0,Math.min(1,(peak.mag-11/sn)/22));if(paired)s.emit('swing',{power:p,vert:peak.vert,side:peak.side});
+  $('info').textContent=(peak.side<0?'Backhand':'Forehand')+' swing, power '+Math.round(p*100)+'%';if(navigator.vibrate)navigator.vibrate(40);peak=null;cool=t+350;}
+}
+function orient(e){if(e.beta===null)return;ori={b:e.beta,g:e.gamma};var t=Date.now();if(paired&&t-lastT>80){lastT=t;s.emit('tilt',{x:(ori.g-base.g)/90,y:(ori.b-base.b)/90});}}
+$('go').onclick=function(){
+ var M=window.DeviceMotionEvent,O=window.DeviceOrientationEvent;
+ if(!window.isSecureContext||!M){$('info').textContent='Motion sensors need HTTPS and a supported phone browser.';return}
+ var ask=[M,O].map(function(E){return E&&E.requestPermission?E.requestPermission():Promise.resolve('granted')});
+ Promise.all(ask).then(function(r){if(r[0]!=='granted')throw 0;addEventListener('devicemotion',motion);addEventListener('deviceorientation',orient);
+  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});want=true;join();
+  setTimeout(function(){if(!got)$('info').textContent='No sensor data. Allow motion sensors in your browser settings, or try another phone.'},2000);
+ }).catch(function(){$('info').textContent='Motion permission was denied. Close this tab, scan again and tap Allow.'});};
+$('cal').onclick=function(){base={b:ori.b,g:ori.g};$('info').textContent='Calibrated'};
+$('ready').onclick=function(){s.emit('ready',{})};
+$('bye').onclick=function(){want=false;paired=false;s.disconnect();$('st').textContent='Disconnected. Reload to reconnect.'};
+setInterval(function(){if(!paired)return;var t=Date.now();s.emit('echo',function(){s.emit('ping',{ms:Date.now()-t})})},3000);
+</script>

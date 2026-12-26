@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Motion Smash 3D</title>
+<style>
+body{margin:0;background:#07140f;color:#fff;font:3vmin Arial,sans-serif;overflow:hidden}canvas{position:fixed;left:0;top:0}
+.p{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,18,12,.92)}
+h1{font-size:10vmin;margin:0;border-bottom:1vmin solid #b6ff3b}button{font-size:4vmin;margin:1vmin;padding:1.5vmin 4vmin;background:#123526;color:#fff;border:.5vmin solid transparent}button:focus{border-color:#b6ff3b;outline:0}
+#hud{position:fixed;top:2vmin;left:3vmin;background:#06281b;border-left:1vmin solid #b6ff3b;padding:1vmin 3vmin;font-size:4vmin}
+#msg{position:fixed;bottom:6vmin;width:100%;text-align:center;font-size:6vmin;text-shadow:0 0 2vmin #000}#net{position:fixed;top:2vmin;right:3vmin}img{width:38vmin}b{font-size:8vmin;letter-spacing:1vmin;color:#b6ff3b}[hidden]{display:none!important}
+</style>
+<div id="hud" hidden></div><div id="msg"></div><div id="net"></div>
+<div class="p" id="home"><h1>Motion Smash</h1><p>Your phone is the racket.</p><button id="play">Play badminton</button></div>
+<div class="p" id="pair" hidden><p>Scan with your phone</p><img id="qr" alt="QR code"><b id="code"></b><p id="url"></p></div>
+<div class="p" id="menu" hidden><p>Phone connected</p><div><button data-m="quick">Quick match</button><button data-m="match">AI challenge (best of 3)</button><button data-m="practice">Practice</button><button data-m="tour">Tournament</button></div><button id="lvl">Difficulty: Medium</button><button id="snd">Sound: on</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="/socket.io/socket.io.js"></script><script src="game.js"></script><script src="tv.js"></script>
